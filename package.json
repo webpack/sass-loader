@@ -62,7 +62,7 @@
   },
   "dependencies": {},
   "devDependencies": {
-    "@babel/cli": "^7.28.6",
+    "@babel/cli": "^8.1.5",
     "@babel/core": "^7.28.6",
     "@babel/preset-env": "^7.28.6",
     "@changesets/cli": "^2.30.0",
