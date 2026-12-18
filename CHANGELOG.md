@@ -1,5 +1,15 @@
 # Changelog
 
+## 17.2.0
+
+### Minor Changes
+
+- Support `sass` 2.x in `peerDependencies`. (by [@alexander-akait](https://github.com/alexander-akait) in [#1363](https://github.com/webpack/sass-loader/pull/1363))
+
+### Patch Changes
+
+- Rebuild when a file is added to an earlier `sassOptions.loadPaths` directory that shadows the file Sass loaded before. (by [@alexander-akait](https://github.com/alexander-akait) in [#1365](https://github.com/webpack/sass-loader/pull/1365))
+
 ## 17.1.1
 
 ### Patch Changes
