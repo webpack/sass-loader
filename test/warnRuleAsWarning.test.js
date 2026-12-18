@@ -13,6 +13,7 @@ import {
   getImplementationsAndAPI,
   getTestId,
   getWarnings,
+  skipOnSass2,
 } from "./helpers/index.js";
 
 const __filename = url.fileURLToPath(import.meta.url);
@@ -138,6 +139,14 @@ describe("loader", () => {
 
       if (syntax === "sass") {
         it(`should emit good formatted warning ('${implementationName}', '${api}' API, '${syntax}' syntax)`, async (t) => {
+          if (
+            skipOnSass2(
+              t,
+              "Sass 2 rejects the indentation this warning is about",
+            )
+          ) {
+            return;
+          }
           const testId = getTestId("broken", syntax);
           const options = {
             implementation,

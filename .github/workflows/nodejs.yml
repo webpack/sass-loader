@@ -59,18 +59,19 @@ jobs:
         run: if [ -n "$(git status types --porcelain)" ]; then echo "Missing types. Update types by running 'npm run build:types'"; exit 1; else echo "All types are valid"; fi
 
   test:
-    name: Test - ${{ matrix.os }} - Node v${{ matrix.node-version }}, Webpack ${{ matrix.webpack-version }}
+    name: Test - ${{ matrix.os }} - Node v${{ matrix.node-version }}, Webpack ${{ matrix.webpack-version }}, Sass ${{ matrix.sass-version }}
 
     strategy:
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
         node-version: [22.x, 24.x, 26.x]
         webpack-version: [latest]
+        sass-version: [1, 2]
 
     runs-on: ${{ matrix.os }}
 
     concurrency:
-      group: test-${{ matrix.os }}-v${{ matrix.node-version }}-${{ matrix.webpack-version }}-${{ github.ref }}
+      group: test-${{ matrix.os }}-v${{ matrix.node-version }}-${{ matrix.webpack-version }}-sass${{ matrix.sass-version }}-${{ github.ref }}
       cancel-in-progress: true
 
     steps:
@@ -89,6 +90,10 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
+
+      - name: Install Sass ${{ matrix.sass-version }}
+        if: matrix.sass-version != 1
+        run: npm install --no-save sass@^${{ matrix.sass-version }} sass-embedded@^${{ matrix.sass-version }}
 
       - name: Run tests for webpack version ${{ matrix.webpack-version }}
         run: npm run test:coverage
