@@ -41,6 +41,11 @@ import url from "node:url";
  * @property {(canonicalUrl: URL) => Promise<{ contents: string, syntax: "scss" | "indented" | "css", sourceMapUrl?: URL } | null>} load load
  */
 
+/**
+ * @typedef {object} FileImporter
+ * @property {(originalUrl: string, context: { containingUrl: URL | null, fromImport: boolean }) => Promise<URL | null>} findFileUrl find file URL
+ */
+
 /** @typedef {"expanded" | "compressed"} OutputStyle */
 
 /**
@@ -51,7 +56,7 @@ import url from "node:url";
  * @property {string[]=} loadPaths load paths
  * @property {boolean=} sourceMap source map
  * @property {boolean=} sourceMapIncludeSources source map include sources
- * @property {Importer[]=} importers importers
+ * @property {(Importer | FileImporter)[]=} importers importers
  * @property {Logger=} logger logger
  */
 
@@ -756,8 +761,12 @@ const SASS_EXTENSIONS = [".sass", ".scss", ".css"];
  * @returns {string[]} candidate file paths
  */
 function getLoadPathCandidates(loadPath, request, fromImport) {
-  // Sass passes URLs percent-encoded and matches extensions case-sensitively
-  const base = path.join(loadPath, decodeURIComponent(request));
+  // Sass passes URLs percent-encoded, ignores their query and fragment,
+  // and matches extensions case-sensitively
+  const base = path.join(
+    loadPath,
+    decodeURIComponent(request.replace(/[?#].*$/s, "")),
+  );
   const extension = path.extname(base);
   const dirname = path.dirname(base);
   const name = path.basename(base, extension);
@@ -794,11 +803,11 @@ function getLoadPathCandidates(loadPath, request, fromImport) {
  * Sass reports only the file it loaded, so adding a file to an earlier load path would not trigger a rebuild otherwise.
  * @param {LoaderContext} loaderContext loader context
  * @param {string[]} loadPaths absolute load paths
- * @returns {Importer} the importer, to put after all other importers
+ * @returns {FileImporter} the importer, to put after all other importers
  */
 function getLoadPathsDependencyImporter(loaderContext, loadPaths) {
   return {
-    async canonicalize(originalUrl, context) {
+    async findFileUrl(originalUrl, context) {
       for (const loadPath of loadPaths) {
         for (const candidate of getLoadPathCandidates(
           loadPath,
@@ -809,9 +818,6 @@ function getLoadPathsDependencyImporter(loaderContext, loadPaths) {
         }
       }
 
-      return null;
-    },
-    async load() {
       return null;
     },
   };

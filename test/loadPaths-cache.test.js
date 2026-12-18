@@ -97,6 +97,11 @@ const cases = [
     fallback: "_v\u00E4rs.scss",
     code: '@use "v\u00E4rs" as vars;\na { width: vars.$val; }',
   },
+  {
+    title: "@use with a query and a fragment",
+    file: "_vars.scss",
+    code: '@use "vars?theme=x#top" as vars;\na { width: vars.$val; }',
+  },
 ];
 
 /**
