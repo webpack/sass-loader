@@ -41,6 +41,11 @@ import url from "node:url";
  * @property {(canonicalUrl: URL) => Promise<{ contents: string, syntax: "scss" | "indented" | "css", sourceMapUrl?: URL } | null>} load load
  */
 
+/**
+ * @typedef {object} FileImporter
+ * @property {(originalUrl: string, context: { containingUrl: URL | null, fromImport: boolean }) => Promise<URL | null>} findFileUrl find file URL
+ */
+
 /** @typedef {"expanded" | "compressed"} OutputStyle */
 
 /**
@@ -51,7 +56,7 @@ import url from "node:url";
  * @property {string[]=} loadPaths load paths
  * @property {boolean=} sourceMap source map
  * @property {boolean=} sourceMapIncludeSources source map include sources
- * @property {Importer[]=} importers importers
+ * @property {(Importer | FileImporter)[]=} importers importers
  * @property {Logger=} logger logger
  */
 
@@ -326,18 +331,17 @@ async function getSassOptions(
     }
   }
 
+  // Load paths become webpack dependencies, so they must be absolute
   sassOptions.loadPaths = [
-    // We use `loadPaths` in context for resolver, so it should be always absolute
-    ...(sassOptions.loadPaths ? [...sassOptions.loadPaths] : []).map(
-      (includePath) =>
-        path.isAbsolute(includePath)
-          ? includePath
-          : path.join(process.cwd(), includePath),
-    ),
+    ...(sassOptions.loadPaths ? [...sassOptions.loadPaths] : []),
     ...(process.env.SASS_PATH
       ? process.env.SASS_PATH.split(process.platform === "win32" ? ";" : ":")
       : []),
-  ];
+  ].map((includePath) =>
+    path.isAbsolute(includePath)
+      ? includePath
+      : path.join(process.cwd(), includePath),
+  );
 
   sassOptions.importers = sassOptions.importers
     ? Array.isArray(sassOptions.importers)
@@ -747,6 +751,78 @@ function getURLType(source) {
   return ABSOLUTE_SCHEME.test(source) ? "absolute" : "path-relative";
 }
 
+const SASS_EXTENSIONS = [".sass", ".scss", ".css"];
+
+/**
+ * Lists the files Sass checks for a URL in one load path, in Sass's order.
+ * @param {string} loadPath absolute load path
+ * @param {string} request URL from `@use`, `@forward` or `@import`
+ * @param {boolean} fromImport true when the URL comes from `@import`
+ * @returns {string[]} candidate file paths
+ */
+function getLoadPathCandidates(loadPath, request, fromImport) {
+  // Sass passes URLs percent-encoded, ignores their query and fragment,
+  // and matches extensions case-sensitively
+  const base = path.join(
+    loadPath,
+    decodeURIComponent(request.replace(/[?#].*$/s, "")),
+  );
+  const extension = path.extname(base);
+  const dirname = path.dirname(base);
+  const name = path.basename(base, extension);
+  /**
+   * @param {string} directory directory
+   * @param {string} file file name without extension
+   * @param {string[]} extensions extensions to try
+   * @returns {string[]} partial and non-partial candidates
+   */
+  const withPartials = (directory, file, extensions) =>
+    extensions.flatMap((ext) => [
+      ...(fromImport
+        ? [
+            path.join(directory, `_${file}.import${ext}`),
+            path.join(directory, `${file}.import${ext}`),
+          ]
+        : []),
+      path.join(directory, `_${file}${ext}`),
+      path.join(directory, `${file}${ext}`),
+    ]);
+
+  if (SASS_EXTENSIONS.includes(extension)) {
+    return withPartials(dirname, name, [extension]);
+  }
+
+  return [
+    ...withPartials(dirname, path.basename(base), SASS_EXTENSIONS),
+    ...withPartials(base, "index", SASS_EXTENSIONS),
+  ];
+}
+
+/**
+ * Creates an importer that resolves nothing and only tells webpack which files Sass looks for in `loadPaths`.
+ * Sass reports only the file it loaded, so adding a file to an earlier load path would not trigger a rebuild otherwise.
+ * @param {LoaderContext} loaderContext loader context
+ * @param {string[]} loadPaths absolute load paths
+ * @returns {FileImporter} the importer, to put after all other importers
+ */
+function getLoadPathsDependencyImporter(loaderContext, loadPaths) {
+  return {
+    async findFileUrl(originalUrl, context) {
+      for (const loadPath of loadPaths) {
+        for (const candidate of getLoadPathCandidates(
+          loadPath,
+          originalUrl,
+          context.fromImport,
+        )) {
+          loaderContext.addMissingDependency(candidate);
+        }
+      }
+
+      return null;
+    },
+  };
+}
+
 /**
  * @param {RawSourceMap} map source map
  * @param {string} rootContext root context
@@ -908,6 +984,7 @@ function errorFactory(error) {
 export {
   errorFactory,
   getCompileFn,
+  getLoadPathsDependencyImporter,
   getModernWebpackImporter,
   getResourcePath,
   getSassImplementation,

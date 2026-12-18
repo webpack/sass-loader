@@ -6,6 +6,7 @@ import schema from "./options.json" with { type: "json" };
 import {
   errorFactory,
   getCompileFn,
+  getLoadPathsDependencyImporter,
   getModernWebpackImporter,
   getResourcePath,
   getSassImplementation,
@@ -57,6 +58,12 @@ async function loader(content) {
 
   if (shouldUseWebpackImporter) {
     sassOptions.importers.push(getModernWebpackImporter(this));
+  }
+
+  if (sassOptions.loadPaths.length > 0) {
+    sassOptions.importers.push(
+      getLoadPathsDependencyImporter(this, sassOptions.loadPaths),
+    );
   }
 
   let compile;

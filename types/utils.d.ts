@@ -91,6 +91,18 @@ export type Importer = {
     sourceMapUrl?: URL;
   } | null>;
 };
+export type FileImporter = {
+  /**
+   * find file URL
+   */
+  findFileUrl: (
+    originalUrl: string,
+    context: {
+      containingUrl: URL | null;
+      fromImport: boolean;
+    },
+  ) => Promise<URL | null>;
+};
 export type OutputStyle = "expanded" | "compressed";
 export type KnownSassOptions = {
   /**
@@ -120,7 +132,7 @@ export type KnownSassOptions = {
   /**
    * importers
    */
-  importers?: Importer[] | undefined;
+  importers?: (Importer | FileImporter)[] | undefined;
   /**
    * logger
    */
@@ -238,6 +250,17 @@ export function getCompileFn<T extends SassImplementation>(
     data: string;
   },
 ) => Promise<CompileResult>;
+/**
+ * Creates an importer that resolves nothing and only tells webpack which files Sass looks for in `loadPaths`.
+ * Sass reports only the file it loaded, so adding a file to an earlier load path would not trigger a rebuild otherwise.
+ * @param {LoaderContext} loaderContext loader context
+ * @param {string[]} loadPaths absolute load paths
+ * @returns {FileImporter} the importer, to put after all other importers
+ */
+export function getLoadPathsDependencyImporter(
+  loaderContext: LoaderContext,
+  loadPaths: string[],
+): FileImporter;
 /**
  * @param {LoaderContext} loaderContext loader context
  * @returns {Importer} the modern webpack importer
