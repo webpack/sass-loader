@@ -11,3 +11,4 @@ export { default as getImplementationByName } from "./getImplementationByName.js
 export { default as getTestId } from "./getTestId.js";
 export { default as getWarnings } from "./getWarnings.js";
 export { default as readAsset } from "./readAsset.js";
+export { default as skipOnSass2 } from "./skipOnSass2.js";

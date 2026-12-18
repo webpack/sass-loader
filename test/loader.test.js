@@ -16,6 +16,7 @@ import {
   getImplementationsAndAPI,
   getTestId,
   getWarnings,
+  skipOnSass2,
 } from "./helpers/index.js";
 
 const __filename = url.fileURLToPath(import.meta.url);
@@ -23,6 +24,10 @@ const __dirname = path.dirname(__filename);
 
 const implementations = getImplementationsAndAPI();
 const syntaxStyles = ["scss", "sass"];
+
+// Bootstrap and material-components-web call global color functions and use `/`
+// as division; Sass 2 removed both, so these packages no longer compile.
+const REMOVED_IN_SASS_2 = "the package uses Sass features removed in Sass 2";
 
 describe("loader", () => {
   for (const item of implementations) {
@@ -767,6 +772,7 @@ describe("loader", () => {
       });
 
       it(`should work with the "bootstrap-sass" package, directly import ('${implementationName}', '${api}' API, '${syntax}' syntax)`, async (t) => {
+        if (skipOnSass2(t, REMOVED_IN_SASS_2)) return;
         const testId = getTestId("bootstrap-sass", syntax);
         const options = {
           implementation,
@@ -786,6 +792,7 @@ describe("loader", () => {
       });
 
       it(`should work with the "bootstrap-sass" package, import as a package ('${implementationName}', '${api}' API, '${syntax}' syntax)`, async (t) => {
+        if (skipOnSass2(t, REMOVED_IN_SASS_2)) return;
         const testId = getTestId("bootstrap-sass-package", syntax);
         const options = {
           implementation,
@@ -805,6 +812,7 @@ describe("loader", () => {
       });
 
       it(`should work with "bootstrap" package v4, import as a package ('${implementationName}', '${api}' API, '${syntax}' syntax)`, async (t) => {
+        if (skipOnSass2(t, REMOVED_IN_SASS_2)) return;
         const testId = getTestId("bootstrap-v4", syntax);
         const options = {
           implementation,
@@ -824,6 +832,7 @@ describe("loader", () => {
       });
 
       it(`should work with "bootstrap" package v4 without tilde, import as a package ('${implementationName}', '${api}' API, '${syntax}' syntax)`, async (t) => {
+        if (skipOnSass2(t, REMOVED_IN_SASS_2)) return;
         const testId = getTestId("bootstrap-package-v4", syntax);
         const options = {
           implementation,
@@ -842,6 +851,7 @@ describe("loader", () => {
       });
 
       it(`should work with "bootstrap" package v5, import as a package ('${implementationName}', '${api}' API, '${syntax}' syntax)`, async (t) => {
+        if (skipOnSass2(t, REMOVED_IN_SASS_2)) return;
         const testId = getTestId("bootstrap-v5", syntax);
         const options = {
           implementation,
@@ -861,6 +871,7 @@ describe("loader", () => {
       });
 
       it(`should work with "bootstrap" package v5 without tilde, import as a package ('${implementationName}', '${api}' API, '${syntax}' syntax)`, async (t) => {
+        if (skipOnSass2(t, REMOVED_IN_SASS_2)) return;
         const testId = getTestId("bootstrap-package-v5", syntax);
         const options = {
           implementation,
@@ -1842,6 +1853,7 @@ describe("loader", () => {
         });
 
         it(`should work when "@use" with the "bootstrap-sass" package, directly import ('${implementationName}', '${api}' API, '${syntax}' syntax)`, async (t) => {
+          if (skipOnSass2(t, REMOVED_IN_SASS_2)) return;
           const testId = getTestId("use-bootstrap-sass", syntax);
           const options = {
             implementation,
@@ -1861,6 +1873,7 @@ describe("loader", () => {
         });
 
         it(`should work when "@use" with the "bootstrap-sass" package, import as a package ('${implementationName}', '${api}' API, '${syntax}' syntax)`, async (t) => {
+          if (skipOnSass2(t, REMOVED_IN_SASS_2)) return;
           const testId = getTestId("use-bootstrap-sass-package", syntax);
           const options = {
             implementation,
@@ -1880,6 +1893,7 @@ describe("loader", () => {
         });
 
         it(`should work when "@use" with "bootstrap" package v4, import as a package ('${implementationName}', '${api}' API, '${syntax}' syntax)`, async (t) => {
+          if (skipOnSass2(t, REMOVED_IN_SASS_2)) return;
           const testId = getTestId("use-bootstrap-v4", syntax);
           const options = {
             implementation,
@@ -1899,6 +1913,7 @@ describe("loader", () => {
         });
 
         it(`should work when "@use" with "bootstrap" package v4 without tilde, import as a package ('${implementationName}', '${api}' API, '${syntax}' syntax)`, async (t) => {
+          if (skipOnSass2(t, REMOVED_IN_SASS_2)) return;
           const testId = getTestId("use-bootstrap-package-v4", syntax);
           const options = {
             implementation,
@@ -1918,6 +1933,7 @@ describe("loader", () => {
         });
 
         it(`should work when "@use" with "bootstrap" package v5, import as a package ('${implementationName}', '${api}' API, '${syntax}' syntax)`, async (t) => {
+          if (skipOnSass2(t, REMOVED_IN_SASS_2)) return;
           const testId = getTestId("use-bootstrap-v5", syntax);
           const options = {
             implementation,
@@ -1937,6 +1953,7 @@ describe("loader", () => {
         });
 
         it(`should work when "@use" with "bootstrap" package v5 without tilde, import as a package ('${implementationName}', '${api}' API, '${syntax}' syntax)`, async (t) => {
+          if (skipOnSass2(t, REMOVED_IN_SASS_2)) return;
           const testId = getTestId("use-bootstrap-package-v5", syntax);
           const options = {
             implementation,
@@ -1957,6 +1974,7 @@ describe("loader", () => {
         });
 
         it(`should work with "bootstrap" and custom imports ('${implementationName}', '${api}' API, '${syntax}' syntax)`, async (t) => {
+          if (skipOnSass2(t, REMOVED_IN_SASS_2)) return;
           const testId = getTestId("bootstrap-custom-import", syntax);
           const options = {
             implementation,
@@ -1975,6 +1993,7 @@ describe("loader", () => {
         });
 
         it(`should work with the "material-components-web" package ('${implementationName}', '${api}' API, '${syntax}' syntax)`, async (t) => {
+          if (skipOnSass2(t, REMOVED_IN_SASS_2)) return;
           const testId = getTestId("import-material-components-web", syntax);
           const options = {
             implementation,
@@ -1995,6 +2014,7 @@ describe("loader", () => {
         });
 
         it(`should work with the "material-components-web" package without the "includePaths" option ('${implementationName}', '${api}' API, '${syntax}' syntax)`, async (t) => {
+          if (skipOnSass2(t, REMOVED_IN_SASS_2)) return;
           const testId = getTestId("import-material-components-web", syntax);
           const options = {
             implementation,
@@ -2014,6 +2034,7 @@ describe("loader", () => {
         });
 
         it(`should work with the "material-components-web" package ('${implementationName}', '${api}' API, '${syntax}' syntax)`, async (t) => {
+          if (skipOnSass2(t, REMOVED_IN_SASS_2)) return;
           const testId = getTestId("use-material-components-web", syntax);
           const options = {
             implementation,
@@ -2034,6 +2055,7 @@ describe("loader", () => {
         });
 
         it(`should work with the "material-components-web" package without the "includePaths" option ('${implementationName}', '${api}' API, '${syntax}' syntax)`, async (t) => {
+          if (skipOnSass2(t, REMOVED_IN_SASS_2)) return;
           const testId = getTestId("use-material-components-web", syntax);
           const options = {
             implementation,
@@ -2125,6 +2147,9 @@ describe("loader", () => {
         });
 
         it(`should work and output deprecation message (${implementationName})`, async (t) => {
+          if (skipOnSass2(t, "Sass 2 turned this deprecation into an error")) {
+            return;
+          }
           const testId = getTestId("deprecation", syntax);
           const options = {
             implementation,
