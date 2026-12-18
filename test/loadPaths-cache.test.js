@@ -15,7 +15,7 @@ const loaderPath = url.fileURLToPath(
 /**
  * @param {string} dir project directory
  * @param {import("../src/utils.js").LoaderOptions} options loader options
- * @returns {Promise<string>} the compiled CSS
+ * @returns {Promise<{ css: string, warnings: string[] }>} the compiled CSS and warnings
  */
 function build(dir, options) {
   const compiler = webpack({
@@ -53,7 +53,12 @@ function build(dir, options) {
           (item) => item.resource && item.resource.endsWith("style.scss"),
         );
 
-        resolve(module.originalSource().source().toString());
+        resolve({
+          css: module.originalSource().source().toString(),
+          warnings: stats.compilation.warnings.map(
+            (warning) => warning.message,
+          ),
+        });
       });
     });
   });
@@ -80,19 +85,42 @@ const cases = [
     file: "vars/_index.scss",
     code: '@use "vars";\na { width: vars.$val; }',
   },
+  {
+    title: "@use with an upper-case extension",
+    file: "_vars.SCSS.sass",
+    fallback: "_vars.SCSS.scss",
+    code: '@use "vars.SCSS" as vars;\na { width: vars.$val; }',
+  },
+  {
+    title: "@use of a percent-encoded URL",
+    file: "_v\u00E4rs.scss",
+    fallback: "_v\u00E4rs.scss",
+    code: '@use "v\u00E4rs" as vars;\na { width: vars.$val; }',
+  },
 ];
+
+/**
+ * @param {import("node:test").TestContext} t test context
+ * @returns {string} a project directory with `first/` and `second/` load paths
+ */
+function createProject(t) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "sass-loader-"));
+
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+
+  fs.mkdirSync(path.join(dir, "first", "vars"), { recursive: true });
+  fs.mkdirSync(path.join(dir, "second"));
+
+  return dir;
+}
 
 describe("loadPaths with the filesystem cache", () => {
   for (const { name, implementation, api } of getImplementationsAndAPI()) {
-    for (const { title, file, code } of cases) {
+    for (const { title, file, fallback = "_vars.scss", code } of cases) {
       it(`should rebuild when a partial is added to an earlier load path ('${name}', '${api}' API, ${title})`, async (t) => {
-        const dir = fs.mkdtempSync(path.join(os.tmpdir(), "sass-loader-"));
+        const dir = createProject(t);
 
-        t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
-
-        fs.mkdirSync(path.join(dir, "first", "vars"), { recursive: true });
-        fs.mkdirSync(path.join(dir, "second"));
-        fs.writeFileSync(path.join(dir, "second", "_vars.scss"), "$val: 1px;");
+        fs.writeFileSync(path.join(dir, "second", fallback), "$val: 1px;");
         fs.writeFileSync(path.join(dir, "style.scss"), code);
 
         const options = {
@@ -104,12 +132,51 @@ describe("loadPaths with the filesystem cache", () => {
           },
         };
 
-        t.assert.match(await build(dir, options), /width: 1px/);
+        t.assert.match((await build(dir, options)).css, /width: 1px/);
 
-        fs.writeFileSync(path.join(dir, "first", file), "$val: 2px;");
+        // No semicolon, so the content is valid in both syntaxes
+        fs.writeFileSync(path.join(dir, "first", file), "$val: 2px");
 
-        t.assert.match(await build(dir, options), /width: 2px/);
+        const { css, warnings } = await build(dir, options);
+
+        t.assert.match(css, /width: 2px/);
+        t.assert.deepStrictEqual(warnings, []);
       });
     }
+
+    it(`should rebuild when a partial is added to an earlier relative SASS_PATH entry ('${name}', '${api}' API)`, async (t) => {
+      const dir = createProject(t);
+      const { SASS_PATH } = process.env;
+
+      t.after(() => {
+        if (typeof SASS_PATH === "undefined") {
+          delete process.env.SASS_PATH;
+        } else {
+          process.env.SASS_PATH = SASS_PATH;
+        }
+      });
+
+      process.env.SASS_PATH = [
+        path.relative(process.cwd(), path.join(dir, "first")),
+        path.relative(process.cwd(), path.join(dir, "second")),
+      ].join(path.delimiter);
+
+      fs.writeFileSync(path.join(dir, "second", "_vars.scss"), "$val: 1px;");
+      fs.writeFileSync(
+        path.join(dir, "style.scss"),
+        '@use "vars";\na { width: vars.$val; }',
+      );
+
+      const options = { implementation, api };
+
+      t.assert.match((await build(dir, options)).css, /width: 1px/);
+
+      fs.writeFileSync(path.join(dir, "first", "_vars.scss"), "$val: 2px;");
+
+      const { css, warnings } = await build(dir, options);
+
+      t.assert.match(css, /width: 2px/);
+      t.assert.deepStrictEqual(warnings, []);
+    });
   }
 });

@@ -326,18 +326,17 @@ async function getSassOptions(
     }
   }
 
+  // Load paths become webpack dependencies, so they must be absolute
   sassOptions.loadPaths = [
-    // We use `loadPaths` in context for resolver, so it should be always absolute
-    ...(sassOptions.loadPaths ? [...sassOptions.loadPaths] : []).map(
-      (includePath) =>
-        path.isAbsolute(includePath)
-          ? includePath
-          : path.join(process.cwd(), includePath),
-    ),
+    ...(sassOptions.loadPaths ? [...sassOptions.loadPaths] : []),
     ...(process.env.SASS_PATH
       ? process.env.SASS_PATH.split(process.platform === "win32" ? ";" : ":")
       : []),
-  ];
+  ].map((includePath) =>
+    path.isAbsolute(includePath)
+      ? includePath
+      : path.join(process.cwd(), includePath),
+  );
 
   sassOptions.importers = sassOptions.importers
     ? Array.isArray(sassOptions.importers)
@@ -757,8 +756,9 @@ const SASS_EXTENSIONS = [".sass", ".scss", ".css"];
  * @returns {string[]} candidate file paths
  */
 function getLoadPathCandidates(loadPath, request, fromImport) {
-  const base = path.join(loadPath, request);
-  const extension = path.extname(base).toLowerCase();
+  // Sass passes URLs percent-encoded and matches extensions case-sensitively
+  const base = path.join(loadPath, decodeURIComponent(request));
+  const extension = path.extname(base);
   const dirname = path.dirname(base);
   const name = path.basename(base, extension);
   /**
